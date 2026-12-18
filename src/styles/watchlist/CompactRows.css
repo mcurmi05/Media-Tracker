@@ -1,0 +1,193 @@
+/* Compact watchlist / Up Next rows (Prototype Lab: watchlist.rows=compact). */
+.cr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+.cr-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 120ms ease;
+}
+.cr-row:hover,
+.cr-row:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  outline: none;
+}
+.cr-poster {
+  width: 46px;
+  aspect-ratio: 2 / 3;
+  border-radius: 5px;
+  flex-shrink: 0;
+  background: var(--muted);
+}
+.cr-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cr-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--foreground);
+  min-width: 0;
+}
+/* Long titles get one line and an ellipsis; the full title is in the row's
+   tooltip. The badge next to it never shrinks, the text does. */
+.cr-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cr-meta,
+.cr-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.cr-genre {
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+.cr-ratings {
+  display: inline-flex;
+  gap: 10px;
+}
+.cr-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.cr-rating img {
+  height: 12px;
+  width: auto;
+}
+.cr-badge {
+  flex-shrink: 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+}
+.cr-badge--season {
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+  color: var(--brand);
+}
+.cr-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+/* existing icon widgets (AddLog etc) use their own padding; tighten here */
+.cr-actions .white-highlight {
+  padding: 4px;
+}
+.cr-actions .addlog-icon {
+  margin-top: 2px;
+}
+.cr-stop {
+  display: inline-flex;
+}
+.cr-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.cr-icon:hover {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.cr-icon.is-active {
+  color: var(--brand);
+}
+.cr-move {
+  display: flex;
+  flex-direction: column;
+}
+.cr-move .cr-icon {
+  height: 18px;
+}
+
+/* queue rows */
+.cr-rank {
+  width: 22px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+.cr-row--queue.is-next .cr-rank {
+  color: var(--brand);
+}
+.cr-row--queue.is-next {
+  background: color-mix(in srgb, var(--brand) 7%, transparent);
+}
+
+@media (max-width: 640px) {
+  .cr-row {
+    gap: 10px;
+    padding: 8px 4px;
+  }
+  .cr-poster {
+    width: 40px;
+  }
+  .cr-title {
+    font-size: 0.9rem;
+  }
+  /* keep phone rows tight: Add to list lives on the details page anyway */
+  .cr-actions:not(.cr-actions--queue) .cr-stop:nth-last-child(2) {
+    display: none;
+  }
+  .cr-genre {
+    display: none;
+  }
+  .cr-added {
+    display: none;
+  }
+}
+
+/* Author / meta line: keep to one line too rather than wrapping the row tall. */
+.cr-row--queue .cr-meta {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.cr-row--queue .cr-meta > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cr-row--queue .cr-meta > span:not(:first-child) {
+  flex-shrink: 0;
+}

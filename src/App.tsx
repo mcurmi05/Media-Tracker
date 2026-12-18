@@ -9,9 +9,10 @@ import { ImdbRatingsProvider } from "./contexts/ImdbRatingsContext";
 import { LetterboxdRatingsProvider } from "./contexts/LetterboxdRatingsContext";
 import { GoodreadsRatingsProvider } from "./contexts/GoodreadsRatingsContext";
 import { StorygraphRatingsProvider } from "./features/ratings/storygraph/StorygraphRatingsContext";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigationType } from "react-router-dom";
 import { lazy, Suspense, useEffect } from "react";
 import Loader from "./components/layout/Loader";
+
 import { AuthProvider } from "./contexts/AuthContext";
 import { UserRatingsProvider } from "./contexts/UserRatingsContext";
 import { UserLogsProvider } from "./contexts/UserLogsContext";
@@ -36,7 +37,6 @@ const Watchlist = lazy(() => import("./pages/Watchlist"));
 const AccountSettings = lazy(() => import("./pages/AccountSettings"));
 const Lists = lazy(() => import("./pages/Lists"));
 const ListView = lazy(() => import("./pages/ListView"));
-const Discovery = lazy(() => import("./pages/Discovery"));
 const SignIn = lazy(() =>
   import("./pages/SignIn").then((m) => ({ default: m.SignIn })),
 );
@@ -63,11 +63,88 @@ function usePrefetchPages() {
   }, []);
 }
 
-function ScrollToTop() {
-  const { pathname } = useLocation();
+// New pages open at the top; Back/Forward returns to where you were. Each
+// history entry's scroll position is remembered by its key. Pages fill in
+// after their data/chunk loads, so restoring keeps retrying for a moment
+// until the page is tall enough (or the user starts scrolling themselves).
+const SCROLL_KEY = "scroll-positions";
+const scrollPositions: Record<string, number> = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem(SCROLL_KEY) || "{}");
+  } catch {
+    return {};
+  }
+})();
+
+function ScrollManager() {
+  const location = useLocation();
+  const navType = useNavigationType();
+
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  }, []);
+
+  // Remember this entry's position as the user scrolls.
+  useEffect(() => {
+    const key = location.key;
+    let raf = 0;
+    // React Router writes the entry key into history.state the moment you
+    // navigate. Scroll events that fire after that belong to the page being
+    // left (its content unmounting and the browser clamping scroll to 0), so
+    // they must not overwrite the position we want to come back to.
+    const isCurrent = () => (window.history.state?.key ?? "default") === key;
+    const save = () => {
+      if (!isCurrent()) return;
+      const y = window.scrollY;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (!isCurrent()) return;
+        scrollPositions[key] = y;
+        try {
+          sessionStorage.setItem(SCROLL_KEY, JSON.stringify(scrollPositions));
+        } catch {
+          /* ignore */
+        }
+      });
+    };
+    window.addEventListener("scroll", save, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", save);
+    };
+  }, [location.key]);
+
+  useEffect(() => {
+    const target = navType === "POP" ? scrollPositions[location.key] : undefined;
+    if (!target) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    let cancelled = false;
+    const stop = () => {
+      cancelled = true;
+    };
+    // Any deliberate input wins over the restore.
+    window.addEventListener("wheel", stop, { passive: true, once: true });
+    window.addEventListener("touchstart", stop, { passive: true, once: true });
+    window.addEventListener("keydown", stop, { once: true });
+    const started = performance.now();
+    const tick = () => {
+      if (cancelled) return;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo(0, Math.min(target, max));
+      if (max >= target || performance.now() - started > 3000) return;
+      requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      cancelled = true;
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+    };
+  }, [location.key, navType]);
+
   return null;
 }
 
@@ -89,7 +166,7 @@ function App() {
                     <UserBookTbrProvider>
                       <UserBookRatingsProvider>
                     <UserCoversProvider>
-                    <ScrollToTop />
+                    <ScrollManager />
                     <SidebarProvider>
                       <AppSidebar />
                       <SidebarInset className="min-w-0 bg-transparent">
@@ -98,11 +175,8 @@ function App() {
                           <Suspense fallback={<Loader />}>
                           <Routes>
                         <Route path="/" element={<Home></Home>}></Route>
-                        <Route
-                          path="/trending"
-                          element={<Trending></Trending>}
-                        ></Route>
-                        <Route path="/discovery" element={<Discovery />} />
+                        <Route path="/trending" element={<Trending />} />
+                        <Route path="/discovery" element={<Navigate to="/" replace />} />
                         <Route
                           path="/search"
                           element={<Search></Search>}

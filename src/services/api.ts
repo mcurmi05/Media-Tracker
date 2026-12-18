@@ -266,22 +266,33 @@ export const getTitleArt = async (
 // TMDB recommendations for a title. Returns minimal movie_objects (same shape
 // as trending list items). Used on the media details page and aggregated on the
 // home page.
-export const getRecommendations = async (
+// Recommendations per title, shared for the session (Home's "Picked for you"
+// asks for the same seeds every visit). Failures aren't cached.
+const recCache = new Map<string, Promise<any[]>>();
+
+export const getRecommendations = (
   mediaType: MediaType,
   tmdbId: string | number,
 ) => {
-  try {
-    const response = await fetch(
-      `${API}?action=recommendations&mediaType=${encodeURIComponent(
-        mediaType,
-      )}&tmdbId=${encodeURIComponent(tmdbId)}`,
-    );
-    if (!response.ok) return [];
-    return await response.json();
-  } catch (error) {
-    console.error(error);
-    return [];
-  }
+  const key = `${mediaType}:${tmdbId}`;
+  const hit = recCache.get(key);
+  if (hit) return hit;
+  const promise = fetch(
+    `${API}?action=recommendations&mediaType=${encodeURIComponent(
+      mediaType,
+    )}&tmdbId=${encodeURIComponent(tmdbId)}`,
+  )
+    .then((response) => {
+      if (!response.ok) throw new Error(`recs ${key}: ${response.status}`);
+      return response.json();
+    })
+    .catch((error) => {
+      recCache.delete(key);
+      console.error(error);
+      return [];
+    });
+  recCache.set(key, promise);
+  return promise;
 };
 
 // Cover options for a book (Hardcover editions). Returns [{ thumb, full }].

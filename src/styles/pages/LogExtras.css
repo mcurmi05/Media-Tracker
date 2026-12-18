@@ -1,0 +1,81 @@
+/* Log page extras: month headers, sticky toolbar, quick-log FAB. */
+.log-month {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  max-width: 900px;
+  margin: 18px auto 6px;
+  padding: 0 6px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.list-col > .log-month:first-child {
+  margin-top: 0;
+}
+.log-month-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--foreground);
+}
+.log-month-count {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.toolbar--sticky {
+  align-self: stretch;
+  position: sticky;
+  top: 56px; /* below the h-14 site header */
+  z-index: 30;
+  margin-left: -2rem;
+  margin-right: -2rem;
+  padding: 10px 2rem;
+  /* Blends into the page until it's pinned; then gets the same frosted
+     background + hairline as the site header so content slides under it. */
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.toolbar--sticky.is-stuck {
+  background: color-mix(in srgb, var(--background) 80%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom-color: var(--border);
+}
+
+.log-fab {
+  position: fixed;
+  right: 18px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 45;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+.log-fab:active {
+  transform: scale(0.94);
+}
+@media (min-width: 768px) {
+  .log-fab {
+    bottom: 24px;
+    right: 24px;
+  }
+}
+@media (max-width: 767px) {
+  .toolbar--sticky {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}

@@ -8,6 +8,7 @@ import {
 import { useAuth } from "./AuthContext";
 import { mediaGroupOf } from "../utils/rankedRatings";
 import { useEffect, useRef } from "react";
+import { loadWithSnapshot } from "../services/librarySnapshot";
 
 /* eslint-disable react-refresh/only-export-components */
 
@@ -26,6 +27,8 @@ export const UserRatingsProvider = ({ children }) => {
   const [userRatingsLoaded, setUserRatingsLoaded] = useState(false);
   const { user } = useAuth();
   const hasFetched = useRef(false);
+  const rowsRef = useRef(userRatings);
+  rowsRef.current = userRatings;
 
   // Ratings are identified in memory by movie_entry_id (the movies_and_tv_entries
   // uuid), matching how they're stored and referenced in the DB.
@@ -169,9 +172,14 @@ export const UserRatingsProvider = ({ children }) => {
       if (user && !hasFetched.current) {
         hasFetched.current = true;
         try {
-          const ratings = await getUserRatings(user);
-          setUserRatings(ratings);
-          setUserRatingsLoaded(true);
+          await loadWithSnapshot({
+            name: "ratings",
+            userId: user.id,
+            fetchFresh: () => getUserRatings(user),
+            getRows: () => rowsRef.current,
+            setRows: setUserRatings,
+            setLoaded: setUserRatingsLoaded,
+          });
         } catch (err) {
           // Mark loaded even on failure so pages gated on this flag (home,
           // magic lists) don't hang forever on one bad fetch.

@@ -1,0 +1,148 @@
+/* Home trending widget. Banner look carried over from the old Trending page. */
+
+.tw-toggle {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+}
+.tw-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tw-toggle button.is-active {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* ---------- banner ---------- */
+.tw-banner {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center 30%;
+  background-color: #111;
+  cursor: pointer;
+  transition: transform 200ms var(--ease-out, ease), opacity 400ms ease;
+}
+@media (hover: hover) {
+  .tw-banner:hover {
+    transform: translateY(-1px);
+  }
+}
+.tw-banner.is-pressed,
+.tw-banner:active {
+  transform: scale(0.99);
+}
+.tw-banner-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.65) 50%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+}
+.tw-rank {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 1;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+.tw-banner-body {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  color: #fff;
+}
+.tw-banner-poster {
+  width: 64px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.tw-banner-text {
+  min-width: 0;
+  flex: 1;
+}
+.tw-banner-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tw-banner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+.tw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.tw-pill img {
+  height: 13px;
+  width: auto;
+}
+.tw-genre {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.tw-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- top 3 banners ---------- */
+.tw-banners {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.tw-banners .tw-banner {
+  height: 150px;
+}
+@media (max-width: 900px) {
+  .tw-banners {
+    grid-template-columns: 1fr;
+  }
+  .tw-banners .tw-banner {
+    height: 120px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-banner {
+    transition: none;
+  }
+}

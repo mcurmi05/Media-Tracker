@@ -58,9 +58,12 @@
   }
 }
 
+/* clip, not hidden: overflow-x: hidden on both html and body turns body into
+   its own scroll container, which silently breaks every position: sticky
+   (site header, Log toolbar). clip hides sideways overflow without that. */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {

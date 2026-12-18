@@ -1,12 +1,8 @@
-import WatchlistComponent from "../components/media/WatchlistComponent";
-import BookTbrComponent from "../components/books/BookTbrComponent";
-import ListComponent from "../components/common/ListComponent";
-import AddToList from "../components/common/AddToList";
 import PaginationControls from "../components/common/PaginationControls";
 import { usePagination, pageBounds } from "../hooks/usePagination";
 import "../styles/pages/Log.css";
 import "../styles/search/Toolbar.css";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useWatchlist } from "../contexts/UserWatchlistContext";
 import { useBookTbr } from "../contexts/UserBookTbrContext";
@@ -20,6 +16,9 @@ import { useLetterboxdRatings } from "../contexts/LetterboxdRatingsContext";
 import { useGoodreadsRatings } from "../contexts/GoodreadsRatingsContext";
 import ExtraFiltersPanel from "../components/filters/ExtraFiltersPanel";
 import { useDebouncedValue } from "../utils/useDebouncedValue";
+import { useMediaQuery } from "../hooks/useMediaQuery";
+import { WatchlistRow, TbrRow, QueueRow } from "../components/watchlist/CompactRows";
+import "../styles/watchlist/Watchlist.css";
 import {
   isTV,
   movieYear,
@@ -71,7 +70,23 @@ function Watchlist() {
     location.state?.mediaTypeFilter || "all",
   );
   const [newSeasonFilter, setNewSeasonFilter] = useState(false);
-  const [queueOpen, setQueueOpen] = useState(true);
+  // Split layout: Up Next pinned in a side column when there's room for two
+  // columns next to the sidebar; below that the two sit behind tabs.
+  const isDesktop = useMediaQuery("(min-width: 1100px)");
+  const [wlTab, setWlTab] = useState(() => {
+    try {
+      return sessionStorage.getItem("watchlist-tab") || "queue";
+    } catch {
+      return "queue";
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("watchlist-tab", wlTab);
+    } catch {
+      /* ignore */
+    }
+  }, [wlTab]);
   const [sortKey, setSortKey] = useState(location.state?.sortKey || "date");
   const [sortDir, setSortDir] = useState(location.state?.sortDir || "desc");
   const [yearFrom, setYearFrom] = useState(location.state?.yearFrom || "");
@@ -390,14 +405,6 @@ function Watchlist() {
     await applyQueueOrder(ids);
   };
 
-  const handleQueueSendBottom = async (category, queueId) => {
-    const ids = queueByCategory[category].map((q) => q.queue_id);
-    const index = ids.indexOf(queueId);
-    if (index === -1 || index === ids.length - 1) return;
-    const [moved] = ids.splice(index, 1);
-    ids.push(moved);
-    await applyQueueOrder(ids);
-  };
 
   const filteredWatchlist = useMemo(() => {
     if (!needsMovieData) return [];
@@ -593,6 +600,171 @@ function Watchlist() {
     return <Loader />;
   }
 
+  const emptyBlock =
+    displayCount === 0 && queueCount === 0 ? (
+          <div className="empty-msg">
+            {searchTerm
+              ? `No watchlist items found for "${searchTerm}"!`
+              : "No watchlist items found!"}
+          </div>
+    ) : null;
+
+  const mainItems = isAllView
+    ? combinedAll
+    : isBooksView
+      ? filteredBookTbr.map((d) => ({ kind: "book", id: `book-${d.id}`, data: d }))
+      : filteredWatchlist.map((d) => ({ kind: "movie", id: `movie-${d.id}`, data: d }));
+
+  // Month headers by date added, only when sorted by date added.
+  const monthHeaders = sortKey === "date";
+  const monthKey = (iso) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime())
+      ? "unknown"
+      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+  const monthLabel = (key) => {
+    if (key === "unknown") return "Date unknown";
+    const [y, m] = key.split("-").map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString(undefined, {
+      month: "long",
+      year: "numeric",
+    });
+  };
+  const monthCounts = new Map();
+  if (monthHeaders)
+    mainItems.forEach((it) => {
+      const k = monthKey(it.data.created_at);
+      monthCounts.set(k, (monthCounts.get(k) || 0) + 1);
+    });
+
+  const listBlock = (
+    <>
+      <PaginationControls pag={pag} totalCount={displayCount} />
+      <div className="cr-list">
+        {(() => {
+          let prev = null;
+          return mainItems.slice(pageStart, pageEnd).map((item) => {
+            const k = monthHeaders ? monthKey(item.data.created_at) : null;
+            const header =
+              monthHeaders && k !== prev ? (
+                <div key={`m-${k}`} className="log-month wl-month">
+                  <span className="log-month-label">{monthLabel(k)}</span>
+                  <span className="log-month-count">
+                    {monthCounts.get(k)} {monthCounts.get(k) === 1 ? "title" : "titles"}
+                  </span>
+                </div>
+              ) : null;
+            prev = k;
+            return (
+              <Fragment key={item.id}>
+                {header}
+                {item.kind === "movie" ? (
+                  <WatchlistRow item={item.data} />
+                ) : (
+                  <TbrRow entry={item.data} />
+                )}
+              </Fragment>
+            );
+          });
+        })()}
+      </div>
+      <PaginationControls pag={pag} totalCount={displayCount} position="bottom" />
+    </>
+  );
+
+  const compactQueue = (
+    <div className="wl-queue-list">
+      {visibleQueueCount === 0 ? (
+        <div className="wl-empty-small">
+          Nothing in Up Next. Tap the + queue icon on any title to add it.
+        </div>
+      ) : (
+        queueCategoriesToShow.map((category) => {
+          const items = queueByCategory[category];
+          if (!items.length) return null;
+          return (
+            <div key={category} className="wl-queue-group">
+              {queueCategoriesToShow.length > 1 && (
+                <div className="wl-queue-group-label">
+                  {QUEUE_CATEGORY_LABELS[category]}
+                  <span>{items.length}</span>
+                </div>
+              )}
+              <div className="cr-list">
+                {items.map((item, index) => (
+                  <QueueRow
+                    key={item.queue_id}
+                    item={item}
+                    category={category}
+                    rank={index + 1}
+                    isFirst={index === 0}
+                    isLast={index === items.length - 1}
+                    onMove={(dir) => handleQueueMove(category, item.queue_id, dir)}
+                    onTop={() => handleQueueSendTop(category, item.queue_id)}
+                    onRemove={() => removeFromQueue(item.queue_id)}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+  const queueBody = compactQueue;
+
+  const tabBar = (
+    <div className="wl-tabs" role="tablist">
+      {[
+        ["queue", "Up Next", visibleQueueCount],
+        ["list", isBooksView ? "TBR" : "Watchlist", displayCount],
+      ].map(([key, label, n]) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          data-slot="wl-tab"
+          aria-selected={wlTab === key}
+          className={`wl-tab${wlTab === key ? " is-active" : ""}`}
+          onClick={() => setWlTab(key)}
+        >
+          {label}
+          <span className="wl-count">{n}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const layoutBody = isDesktop ? (
+    <div className="wl-split">
+      <div className="wl-split-main">
+        {emptyBlock}
+        {listBlock}
+      </div>
+      <aside className="wl-split-side">
+        <div className="wl-split-side-head">
+          <h2>Up Next</h2>
+          <span className="wl-count">{visibleQueueCount}</span>
+        </div>
+        {queueBody}
+      </aside>
+    </div>
+  ) : (
+    <>
+      {tabBar}
+      {wlTab === "queue" ? (
+        queueBody
+      ) : (
+        <>
+          {emptyBlock}
+          {listBlock}
+        </>
+      )}
+    </>
+  );
+
+
   return (
     <div className="page-stack">
       <h1 className="page-title">
@@ -617,23 +789,6 @@ function Watchlist() {
             </button>
           )}
         </div>
-        <select
-          className="toolbar-select"
-          value={mediaTypeFilter}
-          onChange={(e) => {
-            const next = e.target.value;
-            setMediaTypeFilter(next);
-            if (next === "books" || next === "all") {
-              setNewSeasonFilter(false);
-            }
-          }}
-        >
-          <option value="all">All</option>
-          <option value="moviesAndTV">Movies & TV</option>
-          <option value="movies">Movies</option>
-          <option value="tv">TV</option>
-          <option value="books">Books</option>
-        </select>
         <ExtraFiltersPanel
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
@@ -716,230 +871,42 @@ function Watchlist() {
         </button>
         <span className="toolbar-count">{displayCount}</span>
       </div>
-      {queueCount > 0 && (
-        <div
-          className="watchlist-queue"
-          style={{
-            boxSizing: "border-box",
-            background: "#2a2a2a",
-            border: "1px solid #2e2e2e",
-            borderRadius: "14px",
-            padding: "12px 8px 6px",
-            /* pull out into the page's side padding so the queue uses a bit
-               more horizontal space (esp. on mobile) */
-            margin: "0 -24px 32px",
-            boxShadow: "0 4px 18px rgba(0,0,0,0.35)",
-          }}
-        >
-          <div
-            onClick={() => setQueueOpen((v) => !v)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              cursor: "pointer",
-              userSelect: "none",
+      <div className="wl-chips" role="tablist" aria-label="Media type">
+        {[
+          ["all", "All"],
+          ["movies", "Movies"],
+          ["tv", "TV"],
+          ["books", "Books"],
+        ].map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            data-slot="wl-chip"
+            aria-pressed={mediaTypeFilter === v && !newSeasonFilter}
+            className={`wl-chip${mediaTypeFilter === v && !newSeasonFilter ? " is-active" : ""}`}
+            onClick={() => {
+              setMediaTypeFilter(v);
+              setNewSeasonFilter(false);
             }}
           >
-            <img
-              src="/images/add-to-queue.png"
-              alt=""
-              style={{ width: 20, height: 20 }}
-            />
-            <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Up Next</h2>
-            <span
-              style={{
-                fontWeight: "bold",
-                background: "#ff0000",
-                color: "white",
-                borderRadius: "12px",
-                padding: "2px 7px",
-                fontSize: "0.8em",
-              }}
-            >
-              {visibleQueueCount}
-            </span>
-            <img
-              src="/images/demote.png"
-              alt=""
-              className={`queue-chevron${queueOpen ? " open" : ""}`}
-              style={{ width: 14, height: 14, marginRight: "6px" }}
-            />
-          </div>
-          <div className={`queue-body-wrap${queueOpen ? " open" : ""}`}>
-          <div className="queue-body-inner">
-          <div style={{ height: "16px" }} />
-          {visibleQueueCount === 0 ? (
-              <div
-                style={{
-                  textAlign: "center",
-                  color: "#888",
-                  padding: "8px 0 14px",
-                }}
-              >
-                Nothing in your queue yet.
-              </div>
-            ) : (
-              queueCategoriesToShow.map((category) => {
-                const items = queueByCategory[category];
-                if (items.length === 0) return null;
-                return (
-                  <div key={category} style={{ marginBottom: "4px" }}>
-                    {queueCategoriesToShow.length > 1 && (
-                      <div
-                        style={{
-                          color: "#9a9a9a",
-                          fontSize: "0.75rem",
-                          fontWeight: "bold",
-                          textTransform: "uppercase",
-                          letterSpacing: "0.6px",
-                          margin: "4px 2px 0",
-                        }}
-                      >
-                        {QUEUE_CATEGORY_LABELS[category]}
-                      </div>
-                    )}
-                    {items.map((item, index) => (
-                      <div
-                        key={item.queue_id}
-                        style={{
-                          marginBottom: "0.15rem",
-                          width: "100%",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                        }}
-                      >
-                        {category === "books" ? (
-                          <BookTbrComponent
-                            tbrEntry={item.book}
-                            queueMode={true}
-                            rankNumber={index + 1}
-                            onMoveUp={() =>
-                              handleQueueMove(category, item.queue_id, "up")
-                            }
-                            onMoveDown={() =>
-                              handleQueueMove(category, item.queue_id, "down")
-                            }
-                            onSendTop={() =>
-                              handleQueueSendTop(category, item.queue_id)
-                            }
-                            onSendBottom={() =>
-                              handleQueueSendBottom(category, item.queue_id)
-                            }
-                          />
-                        ) : (
-                          <ListComponent
-                            movie_object={item.movie}
-                            ratingDate={null}
-                            posterEditable={item.movie?.tmdb_id != null}
-                            posterEntryId={item.movie_entry_id}
-                            betweenSlot={<AddToList movie={item.movie} />}
-                            rankNumber={index + 1}
-                            showRankControls={true}
-                            rankLeft={true}
-                            onMoveUp={() =>
-                              handleQueueMove(category, item.queue_id, "up")
-                            }
-                            onMoveDown={() =>
-                              handleQueueMove(category, item.queue_id, "down")
-                            }
-                            onSendTop={() =>
-                              handleQueueSendTop(category, item.queue_id)
-                            }
-                            onSendBottom={() =>
-                              handleQueueSendBottom(category, item.queue_id)
-                            }
-                            belowRank={
-                              <button
-                                onClick={() => removeFromQueue(item.queue_id)}
-                                title="Remove from queue (keep in watchlist)"
-                                style={{
-                                  background: "none",
-                                  border: "none",
-                                  color: "#aaa",
-                                  cursor: "pointer",
-                                  fontSize: "12px",
-                                  lineHeight: 1,
-                                  padding: 0,
-                                  outline: "none",
-                                }}
-                              >
-                                {String.fromCharCode(0x2715)}
-                              </button>
-                            }
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                );
-              })
-            )}
-          </div>
-          </div>
-        </div>
-      )}
-      {displayCount === 0 && queueCount === 0 && (
-        <div className="empty-msg">
-          {searchTerm
-            ? `No watchlist items found for "${searchTerm}"!`
-            : "No watchlist items found!"}
-        </div>
-      )}
-      <PaginationControls pag={pag} totalCount={displayCount} />
-      <div className="list-col">
-        {isAllView
-          ? combinedAll.slice(pageStart, pageEnd).map((item) =>
-              item.kind === "movie" ? (
-                <div
-                  key={item.id}
-                  className="list-row"
-                >
-                  <WatchlistComponent
-                    watchlist_id={item.data.id}
-                    movieEntryId={item.data.movie_entry_id}
-                    movie={item.data.movie_object}
-                    addedDate={item.data.created_at}
-                    newSeasonToWatch={item.data.new_season_to_watch}
-                  />
-                </div>
-              ) : (
-                <div
-                  key={item.id}
-                  className="list-row"
-                >
-                  <BookTbrComponent tbrEntry={item.data} />
-                </div>
-              ),
-            )
-          : isBooksView
-            ? filteredBookTbr.slice(pageStart, pageEnd).map((entry) => (
-                <div
-                  key={entry.id}
-                  className="list-row"
-                >
-                  <BookTbrComponent tbrEntry={entry} />
-                </div>
-              ))
-            : filteredWatchlist.slice(pageStart, pageEnd).map((watchlist_entry) =>
-                watchlist_entry.id ? (
-                  <div
-                    key={watchlist_entry.id}
-                    className="list-row"
-                  >
-                    <WatchlistComponent
-                      watchlist_id={watchlist_entry.id}
-                      movieEntryId={watchlist_entry.movie_entry_id}
-                      movie={watchlist_entry.movie_object}
-                      addedDate={watchlist_entry.created_at}
-                      newSeasonToWatch={watchlist_entry.new_season_to_watch}
-                    />
-                  </div>
-                ) : null,
-              )}
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          data-slot="wl-chip"
+          aria-pressed={newSeasonFilter}
+          className={`wl-chip${newSeasonFilter ? " is-active" : ""}`}
+          onClick={() => {
+            const next = !newSeasonFilter;
+            setNewSeasonFilter(next);
+            setMediaTypeFilter(next ? "tv" : "all");
+          }}
+        >
+          New season
+        </button>
       </div>
-      <PaginationControls pag={pag} totalCount={displayCount} position="bottom" />
+      {layoutBody}
     </div>
   );
 }

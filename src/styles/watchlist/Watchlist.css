@@ -1,0 +1,171 @@
+/* Watchlist page: split layout (tabs on narrow screens), type chips. */
+
+.wl-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+/* ---------- chips ---------- */
+.wl-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: -6px 0 14px;
+  padding-bottom: 2px;
+}
+.wl-chips::-webkit-scrollbar {
+  display: none;
+}
+.wl-chip {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.wl-chip.is-active {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+
+/* ---------- tabs ---------- */
+.wl-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.wl-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 10px 14px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.wl-tab.is-active {
+  color: var(--foreground);
+  border-bottom-color: var(--brand);
+}
+.wl-tab.is-active .wl-count {
+  background: var(--brand);
+  color: #fff;
+}
+
+/* ---------- queue list ---------- */
+.wl-queue-list {
+  width: 100%;
+}
+.wl-queue-group + .wl-queue-group {
+  margin-top: 14px;
+}
+.wl-queue-group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted-foreground);
+  margin: 0 4px 6px;
+}
+.wl-queue-group-label span {
+  font-weight: 500;
+}
+.wl-empty-small {
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+  padding: 24px 8px;
+}
+
+/* ---------- split (desktop) ---------- */
+.wl-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 24px;
+  align-items: start;
+}
+.wl-split-side {
+  position: sticky;
+  top: 72px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  /* same look as the page scrollbar (index.css :root::-webkit-scrollbar) */
+  scrollbar-width: thin;
+  scrollbar-color: #888 transparent;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 10px;
+}
+.wl-split-side-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px 10px;
+}
+.wl-split-side-head h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--foreground);
+}
+.wl-split-side .cr-row {
+  padding: 8px 6px;
+}
+
+@media (max-width: 640px) {
+  .wl-tab {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+.wl-split-side::-webkit-scrollbar {
+  width: 6px;
+}
+.wl-split-side::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 3px;
+}
+.wl-split-side::-webkit-scrollbar-track {
+  background: transparent;
+}
+@media (min-width: 1100px) and (max-width: 1299px) {
+  .wl-split {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+}
+/* month header inside the compact list */
+.wl-month {
+  max-width: none;
+  margin: 14px 0 4px;
+}
+.cr-list > .wl-month:first-child {
+  margin-top: 0;
+}

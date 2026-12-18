@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { supabase } from "../services/supabase-client";
+import { clearSnapshots } from "../services/librarySnapshot";
 /* eslint-disable react-refresh/only-export-components */
 
 
@@ -79,6 +80,8 @@ export const AuthProvider = ({ children }) => {
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    // Drop the on-device library copy so the next account doesn't see it.
+    clearSnapshots();
   };
 
   // Fetch the live user from the auth server (not the cached session), so a

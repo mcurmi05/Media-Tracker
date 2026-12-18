@@ -254,7 +254,9 @@ function Ratings() {
   const includeBooks =
     mediaTypeFilter === "all" || mediaTypeFilter === "books";
 
-  const filteredRatings = userRatings.filter((rating) => {
+  // Memoised: a fresh array every render rebuilt the whole poster wall (and
+  // re-sorted it) each time an IMDb / Letterboxd batch landed.
+  const filteredRatings = useMemo(() => userRatings.filter((rating) => {
     if (!includeMoviesTV) return false;
     const itemIsTV = isTVItem(rating);
     if (mediaTypeFilter === "movies" && itemIsTV) return false;
@@ -273,7 +275,10 @@ function Ratings() {
     if (!yearMatchesFilter(movieYear(rating))) return false;
     if (!addedMatchesFilter(rating.created_at)) return false;
     return true;
-  });
+  }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [userRatings, includeMoviesTV, mediaTypeFilter, debouncedSearch, ratingFilter, genreFilter, yearFrom, yearTo, addedFrom, addedTo],
+  );
 
   // The rows of the bucket rank mode is currently reordering.
   const rankBucket = useMemo(() => {
@@ -294,6 +299,12 @@ function Ratings() {
     const dateB = new Date(b.created_at);
     return dateB - dateA;
   }, []);
+
+  // Live rating tables only matter to the sort when sorting by them; otherwise
+  // every batch that lands would re-sort and rebuild the poster wall.
+  const imdbSortDep = sortKey.startsWith("imdb") ? imdbRatings : null;
+  const lbSortDep = sortKey.startsWith("letterboxd") ? lbRatings : null;
+  const grSortDep = sortKey.startsWith("goodreads") ? grRatings : null;
 
   // Display list respects rank when filtering 10s, otherwise default date sort
   const sortedRatings = useMemo(() => {
@@ -340,7 +351,11 @@ function Ratings() {
       return sortDir === "asc" ? dateA - dateB : dateB - dateA;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredRatings, rankBucket, rankedValue, rankSort, sortKey, sortDir, imdbRatings, lbRatings]);
+  }, [
+    filteredRatings, rankBucket, rankedValue, rankSort, sortKey, sortDir,
+    imdbSortDep,
+    lbSortDep,
+  ]);
 
   // Books: every row in book_ratings is a rated book
   const filteredBooks = useMemo(() => {
@@ -408,7 +423,7 @@ function Ratings() {
           : bookSortDate(b) - bookSortDate(a),
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredBooks, rankedValue, bookRankSort, sortKey, sortDir, grRatings]);
+  }, [filteredBooks, rankedValue, bookRankSort, sortKey, sortDir, grSortDep]);
 
   // Move rank up/down among 10s by swapping ranking values and normalizing
   // Note: normalization handled implicitly by applyRankOrder indices
@@ -532,7 +547,7 @@ function Ratings() {
       return b.date - a.date;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAllView, sortedRatings, sortedBooks, sortKey, sortDir, grRatings]);
+  }, [isAllView, sortedRatings, sortedBooks, sortKey, sortDir, grSortDep]);
 
   const displayCount = isAllView
     ? combinedAll.length

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { createContext, useContext, useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../services/supabase-client";
 import { useAuth } from "./AuthContext";
 
@@ -32,14 +32,20 @@ export const UserCoversProvider = ({ children }) => {
   const { user } = useAuth();
   const hasFetched = useRef(false);
 
-  const coverFor = (entryId) =>
-    entryId ? maps.byEntry[entryId] ?? null : null;
-  const coverForTmdb = (mediaType, tmdbId) => {
-    const k = tmdbKey(mediaType, tmdbId);
-    return k ? maps.byTmdb[k] ?? null : null;
-  };
-  const coverForHardcover = (hardcoverId) =>
-    hardcoverId != null ? maps.byHardcover[String(hardcoverId)] ?? null : null;
+  // Lookups only change when the override maps do, so consumers that memoise
+  // on them (poster walls, Home strips) don't rebuild on every render.
+  const lookups = useMemo(
+    () => ({
+      coverFor: (entryId) => (entryId ? maps.byEntry[entryId] ?? null : null),
+      coverForTmdb: (mediaType, tmdbId) => {
+        const k = tmdbKey(mediaType, tmdbId);
+        return k ? maps.byTmdb[k] ?? null : null;
+      },
+      coverForHardcover: (hardcoverId) =>
+        hardcoverId != null ? maps.byHardcover[String(hardcoverId)] ?? null : null,
+    }),
+    [maps],
+  );
 
   // Set (or clear) the user's cover for a title. Optimistic: state updates
   // immediately so every surface repaints, then the row is upserted/deleted.
@@ -123,9 +129,16 @@ export const UserCoversProvider = ({ children }) => {
     }
   }, [user]);
 
+  const setCoverRef = useRef(setCover);
+  setCoverRef.current = setCover;
+  const value = useMemo(
+    () => ({ ...lookups, setCover: (...args) => setCoverRef.current(...args) }),
+    [lookups],
+  );
+
   return (
     <UserCoversContext.Provider
-      value={{ coverFor, coverForTmdb, coverForHardcover, setCover }}
+      value={value}
     >
       {children}
     </UserCoversContext.Provider>

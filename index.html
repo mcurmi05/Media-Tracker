@@ -5,6 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/images/movieicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Media Library</title>
+    <!-- Warm up the image hosts so the first posters don't wait on DNS + TLS. -->
+    <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
+    <link rel="dns-prefetch" href="https://image.tmdb.org" />
+    <link rel="dns-prefetch" href="https://assets.hardcover.app" />
   </head>
   <body>
     <div id="root"></div>

@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { Spinner } from "./Loader";
 import {
   Home,
-  TrendingUp,
   Bookmark,
   List,
   BookOpen,
@@ -52,7 +51,6 @@ const SEARCH_MODES = [
 
 const discoverItems = [
   { title: "Home", url: "/", icon: Home, authOnly: false },
-  { title: "Trending", url: "/trending", icon: TrendingUp, authOnly: false },
 ];
 
 const libraryItems = [

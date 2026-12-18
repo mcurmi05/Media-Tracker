@@ -3,6 +3,7 @@ import { getUserLogs } from "../services/ratingsfromtable";
 import { useAuth } from "./AuthContext";
 import { useEffect, useRef } from "react";
 import { supabase } from "../services/supabase-client";
+import { loadWithSnapshot } from "../services/librarySnapshot";
 
 /* eslint-disable react-refresh/only-export-components */
 
@@ -21,6 +22,8 @@ export const UserLogsProvider = ({ children }) => {
   const [userLogsLoaded, setUserLogsLoaded] = useState(false);
   const { user } = useAuth();
   const hasFetched = useRef(false);
+  const rowsRef = useRef(userLogs);
+  rowsRef.current = userLogs;
 
   const addLog = (movieId, log, movie, log_id) => {
     const newLog = {
@@ -375,10 +378,15 @@ export const UserLogsProvider = ({ children }) => {
       if (user && !hasFetched.current) {
         hasFetched.current = true;
         try {
-          setUserLogsLoaded(false);
-          const logs = await getUserLogs(user);
-          setUserLogs(logs);
-          setUserLogsLoaded(true);
+          // Paint from the on-device copy, then swap in the fresh list.
+          await loadWithSnapshot({
+            name: "logs",
+            userId: user.id,
+            fetchFresh: () => getUserLogs(user),
+            getRows: () => rowsRef.current,
+            setRows: setUserLogs,
+            setLoaded: setUserLogsLoaded,
+          });
         } catch (err) {
           // Mark loaded even on failure so pages gated on this flag (home,
           // magic lists) don't hang forever on one bad fetch.

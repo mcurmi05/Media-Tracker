@@ -1,7 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Home,
-  TrendingUp,
   Bookmark,
   List,
   BookOpen,
@@ -12,7 +11,6 @@ import {
   LogIn,
   Clapperboard,
   ChevronsUpDown,
-  Compass,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useSearch } from "../../contexts/SearchContext";
@@ -40,10 +38,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
+// Home sits on its own above the library group.
 const discoverItems = [
   { title: "Home", url: "/", icon: Home, authOnly: false },
-  { title: "Trending", url: "/trending", icon: TrendingUp, authOnly: false },
-  { title: "Discovery", url: "/discovery", icon: Compass, authOnly: true },
 ];
 
 const libraryItems = [
@@ -57,9 +54,11 @@ const libraryItems = [
 function NavGroup({
   label,
   items,
+  className,
 }: {
-  label: string;
+  label?: string;
   items: typeof discoverItems;
+  className?: string;
 }) {
   const { clearSearch } = useSearch();
   const { isAuthenticated } = useAuth();
@@ -78,8 +77,8 @@ function NavGroup({
   };
 
   return (
-    <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+    <SidebarGroup className={className}>
+      {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => (
@@ -206,9 +205,10 @@ export default function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
-        <NavGroup label="Discover" items={discoverItems} />
-        <NavGroup label="Library" items={libraryItems} />
+      <SidebarContent className="gap-0">
+        {/* Home on its own, tucked right above the Library group */}
+        <NavGroup items={discoverItems} className="pb-0" />
+        <NavGroup label="Library" items={libraryItems} className="pt-1" />
       </SidebarContent>
 
       <SidebarFooter>

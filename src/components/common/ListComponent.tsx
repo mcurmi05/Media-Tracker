@@ -3,6 +3,7 @@ import "../../styles/media/MovieCard.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PosterEditModal from "../media/PosterEditModal";
+import { tmdbSized } from "../../utils/posterSrc";
 import RatingHistoryModal from "./RatingHistoryModal";
 import { useCovers } from "../../contexts/UserCoversContext";
 import { useRatings } from "../../contexts/UserRatingsContext";
@@ -140,9 +141,25 @@ function ListComponent({
             </span>
           )}
           <img
-            src={displayImage ? `${displayImage}` : "/images/placeholderimage.jpg"}
+            // Cards show the poster ~96px wide: ask TMDB for a small cut
+            // (w185, w342 on retina) instead of the stored w500.
+            src={
+              displayImage
+                ? tmdbSized(displayImage, "w185")
+                : "/images/placeholderimage.jpg"
+            }
+            srcSet={
+              displayImage && tmdbSized(displayImage, "w185") !== displayImage
+                ? `${tmdbSized(displayImage, "w185")} 185w, ${tmdbSized(displayImage, "w342")} 342w`
+                : undefined
+            }
+            sizes="(max-width: 700px) 72px, 96px"
+            loading="lazy"
+            decoding="async"
+            alt=""
             onError={(e) => {
               e.target.onerror = null;
+              e.target.srcset = "";
               e.target.src = "/images/placeholderimage.jpg";
             }}
             className="rating-poster"

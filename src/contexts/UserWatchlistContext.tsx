@@ -8,6 +8,7 @@ import {
 } from "../services/ratingsfromtable";
 import { useAuth } from "./AuthContext";
 import { useEffect, useRef } from "react";
+import { loadWithSnapshot } from "../services/librarySnapshot";
 
 /* eslint-disable react-refresh/only-export-components */
 
@@ -28,6 +29,10 @@ export const UserWatchlistProvider = ({ children }) => {
   const [watchlistQueueLoaded, setWatchlistQueueLoaded] = useState(false);
   const { user } = useAuth();
   const hasFetched = useRef(false);
+  const rowsRef = useRef(userWatchlist);
+  rowsRef.current = userWatchlist;
+  const queueRef = useRef(watchlistQueue);
+  queueRef.current = watchlistQueue;
 
   const addWatchlist = (watchlist_id, movie) => {
     const newWatchlistEntry = {
@@ -139,25 +144,34 @@ export const UserWatchlistProvider = ({ children }) => {
     const loadWatchlist = async () => {
       if (user && !hasFetched.current) {
         hasFetched.current = true;
+        // Queue loads alongside the list (it's small) rather than after it.
+        const queueLoad = loadWithSnapshot({
+          name: "queue",
+          userId: user.id,
+          fetchFresh: () => getUserWatchlistQueue(user),
+          getRows: () => queueRef.current,
+          setRows: setWatchlistQueue,
+          setLoaded: setWatchlistQueueLoaded,
+        }).catch((err) => {
+          setWatchlistQueueLoaded(false);
+          console.error(err);
+        });
         try {
-          setUserWatchlistLoaded(false);
-          const watchlist = await getUserWatchlist(user);
-          setUserWatchlist(watchlist);
-          setUserWatchlistLoaded(true);
+          await loadWithSnapshot({
+            name: "watchlist",
+            userId: user.id,
+            fetchFresh: () => getUserWatchlist(user),
+            getRows: () => rowsRef.current,
+            setRows: setUserWatchlist,
+            setLoaded: setUserWatchlistLoaded,
+          });
         } catch (err) {
           // Mark loaded even on failure so pages gated on this flag (home,
           // magic lists) don't hang forever on one bad fetch.
           setUserWatchlistLoaded(true);
           console.error(err);
         }
-        try {
-          const queue = await getUserWatchlistQueue(user);
-          setWatchlistQueue(queue);
-          setWatchlistQueueLoaded(true);
-        } catch (err) {
-          setWatchlistQueueLoaded(false);
-          console.error(err);
-        }
+        await queueLoad;
       }
     };
     loadWatchlist();

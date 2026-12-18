@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { loadWithSnapshot } from "../services/librarySnapshot";
 import {
   getUserBookLogs,
   createBookLog as createBookLogService,
@@ -24,6 +25,8 @@ export const UserBookLogsProvider = ({ children }) => {
   const [bookLogsLoaded, setBookLogsLoaded] = useState(false);
   const { user } = useAuth();
   const hasFetched = useRef(false);
+  const rowsRef = useRef(bookLogs);
+  rowsRef.current = bookLogs;
 
   const addBookLog = (newBookLog) => {
     setBookLogs((prev) => [newBookLog, ...prev]);
@@ -79,9 +82,14 @@ export const UserBookLogsProvider = ({ children }) => {
       if (!user || hasFetched.current) return;
       try {
         hasFetched.current = true;
-        const logs = await getUserBookLogs(user);
-        setBookLogs(logs);
-        setBookLogsLoaded(true);
+        await loadWithSnapshot({
+          name: "bookLogs",
+          userId: user.id,
+          fetchFresh: () => getUserBookLogs(user),
+          getRows: () => rowsRef.current,
+          setRows: setBookLogs,
+          setLoaded: setBookLogsLoaded,
+        });
       } catch (error) {
         console.error("Error fetching book logs:", error);
         setBookLogsLoaded(true);

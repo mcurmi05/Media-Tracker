@@ -1,12 +1,14 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, TrendingUp, Bookmark, BookOpen, Plus } from "lucide-react";
+import { Home, CalendarDays, Bookmark, BookOpen, Plus } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useSearch } from "../../contexts/SearchContext";
 import { OPEN_PALETTE_EVENT } from "./CommandPalette";
 
+const homeItem = { title: "Home", url: "/", icon: Home, authOnly: false };
+
 const leftItems = [
-  { title: "Home", url: "/", icon: Home, authOnly: false },
-  { title: "Trending", url: "/trending", icon: TrendingUp, authOnly: false },
+  homeItem,
+  { title: "Calendar", url: "/calendar", icon: CalendarDays, authOnly: true },
 ];
 
 const rightItems = [
@@ -14,7 +16,7 @@ const rightItems = [
   { title: "Log", url: "/log", icon: BookOpen, authOnly: true },
 ];
 
-function TabButton({ item }: { item: (typeof leftItems)[number] }) {
+function TabButton({ item }: { item: typeof homeItem }) {
   const { isAuthenticated } = useAuth();
   const { clearSearch } = useSearch();
   const navigate = useNavigate();

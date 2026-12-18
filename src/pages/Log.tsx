@@ -38,6 +38,11 @@ import { useDebouncedValue } from "../utils/useDebouncedValue";
 import PaginationControls from "../components/common/PaginationControls";
 import { usePagination, pageBounds } from "../hooks/usePagination";
 import LogStatsHover from "../components/common/LogStatsHover";
+import { Fragment } from "react";
+import { Plus } from "lucide-react";
+import { OPEN_PALETTE_EVENT } from "../components/layout/CommandPalette";
+import "../styles/pages/LogExtras.css";
+import { useStuck } from "../hooks/useStuck";
 
 const SORT_OPTIONS = [
   { value: "date", label: "Date Added" },
@@ -82,6 +87,8 @@ function Log() {
     location.state?.dateFilter || "all",
   );
   const [sortKey, setSortKey] = useState(location.state?.sortKey || "date");
+  // Sticky search/filter bar: only gets a background once it is pinned.
+  const toolbar = useStuck<HTMLDivElement>(56);
   const [sortDir, setSortDir] = useState(location.state?.sortDir || "desc");
   const [yearFrom, setYearFrom] = useState(location.state?.yearFrom || "");
   const [yearTo, setYearTo] = useState(location.state?.yearTo || "");
@@ -139,6 +146,8 @@ function Log() {
       addedFrom,
       addedTo,
     ].join("|"),
+    // 25 per page keeps the (heavy) log cards quick to render on mobile.
+    25,
   );
   const [filtersOpen, setFiltersOpen] = useState(() => {
     const s = location.state || {};
@@ -738,10 +747,72 @@ function Log() {
       />
     );
 
+  // ---------- month headers (date sort only) ----------
+  const monthHeaders = sortKey === "date";
+
+  // Month bucket for a row, or "unknown" for undated logs (they sort last).
+  const monthOf = (kind, row) => {
+    const unknown = kind === "book" ? bookDateUnknown(row) : movieDateUnknown(row);
+    if (unknown) return "unknown";
+    const d = kind === "book" ? getMostRecentBookDate(row) : getMostRecentDate(row);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+  const monthLabel = (key) => {
+    if (key === "unknown") return "Date unknown";
+    const [y, m] = key.split("-").map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString(undefined, {
+      month: "long",
+      year: "numeric",
+    });
+  };
+  // Totals per month across the whole filtered list, not just this page.
+  const monthCounts = (() => {
+    if (!monthHeaders) return null;
+    const counts = new Map();
+    const add = (k) => counts.set(k, (counts.get(k) || 0) + 1);
+    if (mediaTypeFilter === "all")
+      combinedAllItems.forEach((it) =>
+        add(monthOf(it.kind === "log" ? "screen" : "book", it.data)),
+      );
+    else if (mediaTypeFilter === "books")
+      filteredBookLogs.forEach((b) => add(monthOf("book", b)));
+    else filteredLogs.forEach((l) => add(monthOf("screen", l)));
+    return counts;
+  })();
+
+  // Render a page of rows with a month header wherever the month changes.
+  // `keyOf` maps a row to its month key via monthOf.
+  const withMonths = (rows, keyOf, render) => {
+    if (!monthHeaders) return rows.map(render);
+    let prev = null;
+    return rows.map((row) => {
+      const k = keyOf(row);
+      const header =
+        k !== prev ? (
+          <div key={`m-${k}`} className="log-month">
+            <span className="log-month-label">{monthLabel(k)}</span>
+            <span className="log-month-count">
+              {monthCounts?.get(k) ?? 0} {monthCounts?.get(k) === 1 ? "log" : "logs"}
+            </span>
+          </div>
+        ) : null;
+      prev = k;
+      return (
+        <Fragment key={row.id ?? row.data?.id}>
+          {header}
+          {render(row)}
+        </Fragment>
+      );
+    });
+  };
+
   return (
     <div className="page-stack">
       <h1 className="page-title">Your Log</h1>
-      <div className="toolbar">
+      <div
+        ref={toolbar.ref}
+        className={`toolbar toolbar--sticky${toolbar.stuck ? " is-stuck" : ""}`}
+      >
         <div className="toolbar-search">
           <input
             className="toolbar-input"
@@ -923,7 +994,10 @@ function Log() {
             </div>
           )}
           <div className="list-col">
-            {combinedAllItems.slice(pageStart, pageEnd).map((item) =>
+            {withMonths(
+              combinedAllItems.slice(pageStart, pageEnd),
+              (item) => monthOf(item.kind === "log" ? "screen" : "book", item.data),
+              (item) =>
               item.kind === "log" ? (
                 <div
                   key={item.id}
@@ -965,7 +1039,10 @@ function Log() {
             </div>
           )}
           <div className="list-col" style={{ gap: "1rem" }}>
-            {filteredBookLogs.slice(pageStart, pageEnd).map((bookLog) => (
+            {withMonths(
+              filteredBookLogs.slice(pageStart, pageEnd),
+              (b) => monthOf("book", b),
+              (bookLog) => (
               <BookLogCard
                 key={bookLog.id}
                 bookLog={bookLog}
@@ -984,7 +1061,10 @@ function Log() {
             </div>
           )}
           <div className="list-col">
-            {filteredLogs.slice(pageStart, pageEnd).map((log) =>
+            {withMonths(
+              filteredLogs.slice(pageStart, pageEnd),
+              (l) => monthOf("screen", l),
+              (log) =>
               log.id ? (
                 <div
                   key={log.id}
@@ -1011,6 +1091,17 @@ function Log() {
         totalCount={displayCount}
         position="bottom"
       />
+      {/* quick log: opens search straight into logging */}
+      <button
+        type="button"
+        data-slot="log-fab"
+        className="log-fab"
+        onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+        aria-label="Log something"
+        title="Log something"
+      >
+        <Plus className="size-6" />
+      </button>
     </div>
   );
 }
