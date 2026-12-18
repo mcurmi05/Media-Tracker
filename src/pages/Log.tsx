@@ -1,6 +1,5 @@
 import LogComponent from "../components/common/LogComponent";
 import { useRatings } from "../contexts/UserRatingsContext";
-import { ratingMatchesMovie } from "../services/ratingsfromtable";
 import "../styles/pages/Log.css";
 import "../styles/search/Toolbar.css";
 import {
@@ -210,11 +209,33 @@ function Log() {
 
   const yearMatchesFilter = (y) => yearInRange(y, yearFrom, yearTo);
   const addedMatchesFilter = (d) => addedInRange(d, addedFrom, addedTo);
-  const movieRating = (log) => {
-    if (!log.movie_object) return null;
-    const found = userRatings.find((r) =>
-      ratingMatchesMovie(r, log.movie_object),
+  // One pass over ratings instead of a scan per log on every filter/sort.
+  // Same matching as ratingMatchesMovie: tmdb key first, then IMDb id.
+  const ratingIndex = useMemo(() => {
+    const byTmdb = new Map();
+    const byImdb = new Map();
+    userRatings.forEach((r) => {
+      const mo = r.movie_object;
+      if (!mo) return;
+      if (mo.tmdb_id != null) {
+        const k = `${mo.media_type}:${mo.tmdb_id}`;
+        if (!byTmdb.has(k)) byTmdb.set(k, r);
+      }
+      if (mo.id && !byImdb.has(mo.id)) byImdb.set(mo.id, r);
+    });
+    return { byTmdb, byImdb };
+  }, [userRatings]);
+  const findMovieRating = (mo) => {
+    if (!mo) return null;
+    return (
+      (mo.tmdb_id != null &&
+        ratingIndex.byTmdb.get(`${mo.media_type}:${mo.tmdb_id}`)) ||
+      (mo.id && ratingIndex.byImdb.get(mo.id)) ||
+      null
     );
+  };
+  const movieRating = (log) => {
+    const found = findMovieRating(log.movie_object);
     const v = found ? Number(found.rating) : null;
     return Number.isFinite(v) ? v : null;
   };
@@ -443,12 +464,8 @@ function Log() {
           }
           if (ratingFilter !== "all") {
             let ratingValue = null;
-            if (log.movie_object) {
-              const found = userRatings.find((r) =>
-                ratingMatchesMovie(r, log.movie_object),
-              );
-              if (found) ratingValue = found.rating;
-            }
+            const found = findMovieRating(log.movie_object);
+            if (found) ratingValue = found.rating;
             if (ratingValue === null) return false;
             if (Number(ratingValue) !== Number(ratingFilter)) return false;
           }

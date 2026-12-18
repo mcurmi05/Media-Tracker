@@ -15,9 +15,25 @@ export const useAuth = () => {
   return context;
 };
 
+// Supabase hands back a fresh user object on every auth event and every
+// getUser() call. Keep the old one unless something actually changed, so
+// effects keyed on `user` don't re-run each time the app regains focus.
+const sameUser = (a, b) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.id === b.id &&
+    a.updated_at === b.updated_at &&
+    a.email === b.email &&
+    JSON.stringify(a.user_metadata) === JSON.stringify(b.user_metadata));
+
 export const AuthProvider = ({ children }) => {
   const [session, setSession] = useState(null);
-  const [user, setUser] = useState(null);
+  const [user, setUserRaw] = useState(null);
+  const setUser = useCallback(
+    (next) => setUserRaw((prev) => (sameUser(prev, next) ? prev : next)),
+    [],
+  );
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -59,7 +75,7 @@ export const AuthProvider = ({ children }) => {
       subscription.unsubscribe();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [setUser]);
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -72,7 +88,7 @@ export const AuthProvider = ({ children }) => {
     const { data, error } = await supabase.auth.getUser();
     if (!error) setUser(data.user);
     return data?.user ?? null;
-  }, []);
+  }, [setUser]);
 
   const value = {
     session,

@@ -3,7 +3,8 @@
 // the rule engine filters on. This is what keeps magic lists bounded — they
 // can only ever contain titles already in the user's library.
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "../services/supabase-client";
 import { useLogs } from "../contexts/UserLogsContext";
 import { useRatings } from "../contexts/UserRatingsContext";
 import { useWatchlist } from "../contexts/UserWatchlistContext";
@@ -140,5 +141,90 @@ export function useMagicLibrary() {
     grTable,
   ]);
 
-  return { universe, ready };
+  // Library rows only carry the top 3 cast (see SLIM_ENTRY_JOIN), so the full
+  // cast for "Cast contains" rules is fetched here, once per session.
+  const [castVersion, setCastVersion] = useState(0);
+  const movieKeys = useMemo(
+    () =>
+      universe
+        .filter((e) => e.mo && e.mo.tmdb_id != null)
+        .map((e) => `${e.mo.media_type}:${e.mo.tmdb_id}`),
+    [universe],
+  );
+  const missing = movieKeys.filter((k) => !castCache.has(k));
+  const missingKey = missing.join(",");
+
+  useEffect(() => {
+    if (!ready || !missingKey) return;
+    let cancelled = false;
+    loadFullCast(missingKey.split(",")).then(() => {
+      if (!cancelled) setCastVersion((v) => v + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, missingKey]);
+
+  const fullUniverse = useMemo(
+    () =>
+      universe.map((e) => {
+        const cast = e.mo && castCache.get(`${e.mo.media_type}:${e.mo.tmdb_id}`);
+        return cast ? { ...e, cast } : e;
+      }),
+    // castVersion bumps when the cache fills in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [universe, castVersion],
+  );
+
+  return { universe: fullUniverse, ready: ready && missing.length === 0 };
+}
+
+// "media_type:tmdb_id" -> [{ name, id }]. Module level so it survives page
+// changes; titles that fail to load are cached as [] so ready can't hang.
+const castCache = new Map();
+const inflight = new Map();
+const CAST_CHUNK = 200;
+
+async function loadFullCast(keys) {
+  const todo = keys.filter((k) => !castCache.has(k) && !inflight.has(k));
+  const byType = { movie: [], tv: [] };
+  todo.forEach((k) => {
+    const [type, id] = k.split(":");
+    if (byType[type]) byType[type].push(Number(id));
+    else castCache.set(k, []);
+  });
+  const jobs = [];
+  for (const [type, ids] of Object.entries(byType)) {
+    for (let i = 0; i < ids.length; i += CAST_CHUNK) {
+      const slice = ids.slice(i, i + CAST_CHUNK);
+      const job = supabase
+        .from("media_entries")
+        .select("tmdb_id, cast:details->cast_members")
+        .eq("media_type", type)
+        .in("tmdb_id", slice)
+        .then(({ data, error }) => {
+          if (error) console.error("full cast fetch failed", error);
+          (data || []).forEach((row) => {
+            castCache.set(
+              `${type}:${row.tmdb_id}`,
+              (row.cast || []).map((p) => ({
+                name: p?.fullName || "",
+                id: p?.person_id ?? null,
+              })),
+            );
+          });
+          // Anything not returned (or errored) still counts as loaded.
+          slice.forEach((id) => {
+            const k = `${type}:${id}`;
+            if (!castCache.has(k)) castCache.set(k, []);
+            inflight.delete(k);
+          });
+        });
+      slice.forEach((id) => inflight.set(`${type}:${id}`, job));
+      jobs.push(job);
+    }
+  }
+  // Also wait on chunks another caller already started.
+  keys.forEach((k) => inflight.has(k) && jobs.push(inflight.get(k)));
+  await Promise.all(jobs);
 }

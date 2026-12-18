@@ -174,6 +174,9 @@ export function movieObjectToEntryRow(mo) {
 // media_entries indexes are defined.
 export async function upsertMovie(movieObject) {
   const row = movieObjectToEntryRow(movieObject);
+  // A trimmed library object (see SLIM_ENTRY_JOIN) is missing most of the
+  // cast and all season info, so only resolve its id, never write it.
+  const readOnly = !!movieObject?._slim;
   if (row.tmdb_id == null) return null;
 
   const { data: existing, error: findErr } = await supabase
@@ -189,6 +192,7 @@ export async function upsertMovie(movieObject) {
 
   if (existing && existing.length > 0) {
     const id = existing[0].id;
+    if (readOnly) return id;
     // Don't clobber a user-chosen "everywhere" poster on a metadata refresh.
     // cover_url is only seeded on first insert; global overrides survive.
     const { cover_url: _ignored, ...updateRow } = row;

@@ -14,6 +14,11 @@ import readline from "node:readline";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+// Legacy service_role keys are JWTs and also go in Authorization. The new
+// sb_secret_ keys aren't JWTs, so they only go in the apikey header.
+const SERVICE_AUTH = SERVICE_KEY?.startsWith("eyJ")
+  ? { Authorization: `Bearer ${SERVICE_KEY}` }
+  : {};
 const DATASET_URL = "https://datasets.imdbws.com/title.ratings.tsv.gz";
 const BATCH_SIZE = 5000;
 
@@ -35,7 +40,7 @@ async function upsert(rows, attempt = 1) {
       method: "POST",
       headers: {
         apikey: SERVICE_KEY,
-        Authorization: `Bearer ${SERVICE_KEY}`,
+        ...SERVICE_AUTH,
         "Content-Type": "application/json",
         Prefer: "resolution=merge-duplicates,return=minimal",
       },

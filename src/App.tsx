@@ -1,6 +1,4 @@
 import "./styles/layout/App.css";
-import Search from "./pages/Search";
-import Trending from "./pages/Trending";
 import AppSidebar from "./components/layout/AppSidebar";
 import SiteHeader from "./components/layout/SiteHeader";
 import MobileTabBar from "./components/layout/MobileTabBar";
@@ -12,28 +10,58 @@ import { LetterboxdRatingsProvider } from "./contexts/LetterboxdRatingsContext";
 import { GoodreadsRatingsProvider } from "./contexts/GoodreadsRatingsContext";
 import { StorygraphRatingsProvider } from "./features/ratings/storygraph/StorygraphRatingsContext";
 import { Routes, Route, useLocation } from "react-router-dom";
-import MediaDetails from "./pages/MediaDetails";
-import Person from "./pages/Person";
-import BookDetails from "./pages/BookDetails";
-import { SignIn } from "./pages/SignIn";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import Loader from "./components/layout/Loader";
 import { AuthProvider } from "./contexts/AuthContext";
 import { UserRatingsProvider } from "./contexts/UserRatingsContext";
-import Ratings from "./pages/Ratings";
-import Log from "./pages/Log";
-import Calendar from "./pages/Calendar";
 import { UserLogsProvider } from "./contexts/UserLogsContext";
-import Home from "./pages/Home";
 import { UserWatchlistProvider } from "./contexts/UserWatchlistContext";
 import { UserBookLogsProvider } from "./contexts/UserBookLogsContext";
 import { UserBookTbrProvider } from "./contexts/UserBookTbrContext";
 import { UserBookRatingsProvider } from "./contexts/UserBookRatingsContext";
 import { UserCoversProvider } from "./contexts/UserCoversContext";
-import Watchlist from "./pages/Watchlist";
-import AccountSettings from "./pages/AccountSettings";
-import Lists from "./pages/Lists";
-import ListView from "./pages/ListView";
-import Discovery from "./pages/Discovery";
+
+// Each page is its own chunk, so first load only pulls the shell plus the
+// page you land on instead of the whole app.
+const Search = lazy(() => import("./pages/Search"));
+const Trending = lazy(() => import("./pages/Trending"));
+const MediaDetails = lazy(() => import("./pages/MediaDetails"));
+const Person = lazy(() => import("./pages/Person"));
+const BookDetails = lazy(() => import("./pages/BookDetails"));
+const Ratings = lazy(() => import("./pages/Ratings"));
+const Log = lazy(() => import("./pages/Log"));
+const Calendar = lazy(() => import("./pages/Calendar"));
+const Home = lazy(() => import("./pages/Home"));
+const Watchlist = lazy(() => import("./pages/Watchlist"));
+const AccountSettings = lazy(() => import("./pages/AccountSettings"));
+const Lists = lazy(() => import("./pages/Lists"));
+const ListView = lazy(() => import("./pages/ListView"));
+const Discovery = lazy(() => import("./pages/Discovery"));
+const SignIn = lazy(() =>
+  import("./pages/SignIn").then((m) => ({ default: m.SignIn })),
+);
+
+// Once the first page is up, fetch the everyday pages' chunks in the
+// background so tapping Log / Ratings / Watchlist doesn't wait on a download.
+function usePrefetchPages() {
+  useEffect(() => {
+    const run = () => {
+      import("./pages/Log");
+      import("./pages/Ratings");
+      import("./pages/Watchlist");
+      import("./pages/Home");
+      import("./pages/Lists");
+      import("./pages/MediaDetails");
+    };
+    const w = window as any;
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(run, { timeout: 3000 });
+      return () => w.cancelIdleCallback(id);
+    }
+    const t = setTimeout(run, 1500);
+    return () => clearTimeout(t);
+  }, []);
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -44,6 +72,7 @@ function ScrollToTop() {
 }
 
 function App() {
+  usePrefetchPages();
   return (
     <div className="app-shell">
       <AuthProvider>
@@ -66,6 +95,7 @@ function App() {
                       <SidebarInset className="min-w-0 bg-transparent">
                         <SiteHeader />
                         <main className="main-content">
+                          <Suspense fallback={<Loader />}>
                           <Routes>
                         <Route path="/" element={<Home></Home>}></Route>
                         <Route
@@ -108,6 +138,7 @@ function App() {
                           <Route path="/lists" element={<Lists />} />
                           <Route path="/lists/:id" element={<ListView />} />
                           </Routes>
+                          </Suspense>
                         </main>
                         <MobileTabBar />
                       </SidebarInset>

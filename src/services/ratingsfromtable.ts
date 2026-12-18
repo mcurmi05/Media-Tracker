@@ -22,15 +22,62 @@ import {
 
 const ENTRY_JOIN = "*, entry:media_entries!inner(*)";
 
-const movieObjectOf = (row) =>
-  row?.entry ? movieRowToMovieObject(entryToMovieRow(row.entry)) : null;
+// Library lists (logs / ratings / watchlist) only need the light fields of a
+// title. The full details jsonb carries up to 50 cast members plus every
+// episode of every season, which made the log fetch ~10 MB. So the join pulls
+// the small details fields by json path and just the top 3 cast (what the
+// cards show). Magic lists load full cast separately (useMagicLibrary).
+const SLIM_ENTRY_JOIN =
+  "*, entry:media_entries!inner(" +
+  [
+    "id", "tmdb_id", "media_type", "imdb_id", "title", "creator",
+    "cover_url", "backdrop_url", "start_year", "end_year", "description",
+    "updated_at",
+    "runtime_minutes:details->runtime_minutes",
+    "tmdb_vote_average:details->tmdb_vote_average",
+    "tmdb_vote_count:details->tmdb_vote_count",
+    "genres:details->genres",
+    "directors:details->directors",
+    "creators:details->creators",
+    "cast0:details->cast_members->0",
+    "cast1:details->cast_members->1",
+    "cast2:details->cast_members->2",
+  ].join(",") +
+  ")";
+
+// Rebuild the `details` object the adapters expect from the slim columns.
+const unslimEntry = (e) => {
+  if (!e || e.details) return e;
+  const {
+    runtime_minutes, tmdb_vote_average, tmdb_vote_count, genres,
+    directors, creators, cast0, cast1, cast2, ...rest
+  } = e;
+  return {
+    ...rest,
+    details: {
+      runtime_minutes, tmdb_vote_average, tmdb_vote_count, genres,
+      directors, creators,
+      cast_members: [cast0, cast1, cast2].filter(Boolean),
+    },
+  };
+};
+
+const movieObjectOf = (row) => {
+  if (!row?.entry) return null;
+  const slim = !row.entry.details;
+  const mo = movieRowToMovieObject(entryToMovieRow(unslimEntry(row.entry)));
+  // Flag trimmed objects so upsertMovie never writes them back over the
+  // full media_entries row.
+  if (slim && mo) mo._slim = true;
+  return mo;
+};
 
 // Movie/TV rows for a user from one of the unified activity tables.
 const getScreenRows = (table, userId) =>
   fetchAllPages(() =>
     supabase
       .from(table)
-      .select(ENTRY_JOIN)
+      .select(SLIM_ENTRY_JOIN)
       .eq("user_id", userId)
       .in("entry.media_type", ["movie", "tv"])
       .order("created_at", { ascending: false })

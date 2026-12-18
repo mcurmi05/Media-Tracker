@@ -18,7 +18,8 @@ export default async function handler(req, res) {
     const response = await fetch(url, {
       headers: {
         apikey: SERVICE_KEY,
-        Authorization: `Bearer ${SERVICE_KEY}`,
+        // New sb_secret_ keys aren't JWTs, so only legacy keys go in Authorization.
+        ...(SERVICE_KEY.startsWith("eyJ") ? { Authorization: `Bearer ${SERVICE_KEY}` } : {}),
       },
     });
     const rows = await response.json();

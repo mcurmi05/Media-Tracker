@@ -128,7 +128,8 @@ async function cacheRow(row) {
     method: "POST",
     headers: {
       apikey: SERVICE_KEY,
-      Authorization: `Bearer ${SERVICE_KEY}`,
+      // New sb_secret_ keys aren't JWTs, so only legacy keys go in Authorization.
+        ...(SERVICE_KEY.startsWith("eyJ") ? { Authorization: `Bearer ${SERVICE_KEY}` } : {}),
       "Content-Type": "application/json",
       Prefer: "resolution=merge-duplicates,return=minimal",
     },

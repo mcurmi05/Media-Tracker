@@ -13,6 +13,11 @@
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+// Legacy service_role keys are JWTs and also go in Authorization. The new
+// sb_secret_ keys aren't JWTs, so they only go in the apikey header.
+const SERVICE_AUTH = SERVICE_KEY?.startsWith("eyJ")
+  ? { Authorization: `Bearer ${SERVICE_KEY}` }
+  : {};
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY env vars.");
@@ -150,7 +155,7 @@ async function upsert(rows) {
     method: "POST",
     headers: {
       apikey: SERVICE_KEY,
-      Authorization: `Bearer ${SERVICE_KEY}`,
+      ...SERVICE_AUTH,
       "Content-Type": "application/json",
       Prefer: "resolution=merge-duplicates,return=minimal",
     },
@@ -174,7 +179,7 @@ async function catalogueIds() {
       `${REST}/media_entries?select=goodreads_link&media_type=eq.book` +
       `&goodreads_link=not.is.null&limit=${PAGE}&offset=${offset}`;
     const res = await fetch(url, {
-      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      headers: { apikey: SERVICE_KEY, ...SERVICE_AUTH },
     });
     if (!res.ok) throw new Error(`media_entries fetch failed: ${res.status}`);
     const rows = await res.json();

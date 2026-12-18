@@ -86,6 +86,21 @@ export default defineConfig(({ mode }) => {
     server: {
       host: true,
     },
+    // Libraries go in their own long-lived chunks: they rarely change, so
+    // after a deploy the browser only re-downloads the app code.
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return
+            if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return 'vendor-react'
+            if (id.includes('@supabase')) return 'vendor-supabase'
+            if (/@mui|@emotion|react-transition-group|stylis/.test(id)) return 'vendor-mui'
+            if (/react-day-picker|date-fns/.test(id)) return 'vendor-dates'
+          },
+        },
+      },
+    },
     optimizeDeps: {
       exclude: ['chunk-3HWLUFA5', 'chunk-JSO3YDVX'],
     },

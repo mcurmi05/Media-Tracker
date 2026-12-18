@@ -61,7 +61,9 @@ function MediaDetails() {
   useEffect(() => {
     const fetchMovieDetails = async () => {
       try {
-        const movie = await getMovieById(mediaType, tmdbId);
+        // Copy: getMovieById hands back a shared cached object.
+        const fetched = await getMovieById(mediaType, tmdbId);
+        const movie = fetched ? { ...fetched } : fetched;
         // Look up the shared entry once before first paint: it gives us the id
         // to key watch status / "everywhere" poster edits against, plus any
         // user-chosen everywhere poster. Applying the cover here (rather than in

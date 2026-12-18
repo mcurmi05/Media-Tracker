@@ -192,20 +192,36 @@ export const getBookByHardcoverId = async (
 
 // Fetch a full title by TMDB id + media type ("movie" | "tv"). Returns the
 // complete movie_object including the resolved IMDb id (tconst).
-export const getMovieById = async (
+// Title details are big (TV pulls every season) and the same title gets asked
+// for by many cards at once, so share one request per title and keep the
+// result for a while. Failures aren't cached.
+const TITLE_TTL_MS = 10 * 60 * 1000;
+const titleCache = new Map<string, { at: number; promise: Promise<any> }>();
+
+export const getMovieById = (
   mediaType: MediaType,
   tmdbId: string | number,
 ) => {
-  try {
-    const response = await fetch(
-      `${API}?action=title&mediaType=${encodeURIComponent(
-        mediaType,
-      )}&tmdbId=${encodeURIComponent(tmdbId)}`,
-    );
-    return await response.json();
-  } catch (error) {
-    console.error(error);
-  }
+  const key = `${mediaType}:${tmdbId}`;
+  const hit = titleCache.get(key);
+  if (hit && Date.now() - hit.at < TITLE_TTL_MS) return hit.promise;
+
+  const promise = fetch(
+    `${API}?action=title&mediaType=${encodeURIComponent(
+      mediaType,
+    )}&tmdbId=${encodeURIComponent(tmdbId)}`,
+  )
+    .then((response) => {
+      if (!response.ok) throw new Error(`title ${key}: ${response.status}`);
+      return response.json();
+    })
+    .catch((error) => {
+      titleCache.delete(key);
+      console.error(error);
+      return undefined;
+    });
+  titleCache.set(key, { at: Date.now(), promise });
+  return promise;
 };
 
 // Poster options for a title, for the log poster picker. Returns [{ thumb, full }].
